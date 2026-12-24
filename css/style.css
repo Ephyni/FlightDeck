@@ -5,8 +5,12 @@
   --text: #f8efe6;
   --dim: #c9b9b4;
   --amber: #ffb454;
-  --paper: #f1e8d3;
-  --ink: #2a2430;
+  --card: #fbfcfd;
+  --ink: #15202d;
+  --soft: #55616f;
+  --rule: #dde2e8;
+  --tint: #eef3f9;
+  --accent: #1c5d9f;
   --mono: 'B612 Mono', ui-monospace, Menlo, monospace;
   --sans: 'B612', 'Avenir Next', system-ui, sans-serif;
 }
@@ -17,23 +21,24 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); }
 body { color: var(--text); font: 16px/1.5 var(--sans); }
 
-#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.6s ease; cursor: grab; touch-action: none; }
+#scene.ready { opacity: 1; }
 #scene.dragging { cursor: grabbing; }
 #scene.hot { cursor: pointer; }
-#fade { position: fixed; inset: 0; background: #fff3e0; opacity: 0; pointer-events: none; }
 
-button, a.primary {
-  font: 700 14px/1 var(--mono);
+button, a.primary, a.button {
+  font: 500 14px/1.2 'IBM Plex Sans', system-ui, sans-serif;
   color: var(--text);
-  background: var(--glass);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 13px 16px;
-  min-height: 44px;
+  background: rgba(10, 13, 20, .5);
+  border: 1px solid rgba(255, 255, 255, .3);
+  border-radius: 6px;
+  padding: 8px 13px;
+  min-height: 36px;
   cursor: pointer;
   text-decoration: none;
 }
-button:hover { border-color: var(--amber); }
+a.primary, a.button { display: inline-flex; align-items: center; justify-content: center; }
+button:hover, a.button:hover { border-color: var(--amber); }
 button:disabled { opacity: .5; cursor: default; }
 .primary, a.primary { background: var(--amber); border-color: var(--amber); color: #23140a; }
 .primary:hover { background: #ffc67d; }
@@ -47,55 +52,226 @@ button:disabled { opacity: .5; cursor: default; }
 body:not(.intro) #title { opacity: 0; transform: translateY(-24px); visibility: hidden; transition: opacity .8s, transform .8s, visibility 0s .8s; }
 
 /* Destination bar */
-#hud { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; transition: opacity .6s; }
-#hud-destinations, .hud-extra { display: flex; gap: 6px; }
-#hud button { backdrop-filter: blur(8px); }
-#hud button[aria-current="true"] { border-color: var(--amber); color: var(--amber); }
+#hud { z-index: 2; position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; transition: opacity .6s; }
+/* The buttons share one quiet strip per group instead of a box each */
+#hud-destinations, #hud-power, .hud-extra { display: flex; padding: 2px; border-radius: 8px; background: rgba(10, 13, 20, .58); backdrop-filter: blur(8px); }
+body:not(.power) #hud-power, body.power #hud-destinations { display: none; }
+#hud-power button[aria-pressed="true"] { color: var(--amber); opacity: 1; }
+#hud button, #hud .button { padding: 7px 11px; min-height: 34px; background: transparent; border-color: transparent; }
+#hud button:not(:disabled):hover, #hud .button:hover { background: rgba(255, 255, 255, .12); }
+#calm[aria-pressed="true"], #hud button[aria-current="true"] { color: var(--amber); }
 body.intro #hud { opacity: 0; visibility: hidden; }
 #status { position: fixed; top: 18px; left: 0; right: 0; margin: 0; text-align: center; font: 14px var(--mono); text-shadow: 0 1px 8px #000; pointer-events: none; }
 
-/* Project briefing */
-#briefing { position: fixed; right: 20px; top: 20px; width: min(380px, calc(100vw - 40px)); max-height: calc(100vh - 110px); overflow: auto; padding: 22px; background: var(--glass); border: 1px solid var(--line); border-radius: 6px; backdrop-filter: blur(14px); }
-#briefing h2 { margin: 4px 0 10px; font-size: 24px; line-height: 1.18; letter-spacing: -.015em; outline: none; }
-#briefing p { margin: 0 0 14px; }
-#briefing-world { color: var(--amber); font-size: 14px; }
-#briefing-note { color: var(--dim); font-size: 14px; }
-#briefing-note:empty { display: none; }
+/* Project briefing: like Quick view, the words sit on the flight view itself. Behind them
+   the view softens and darkens, fading out at the edges so there is no box. */
+#briefing-shade {
+  position: fixed; right: 0; top: 0; width: 620px; height: calc(var(--panel, 0px) + 100px); pointer-events: none;
+  background: rgba(8, 11, 18, .7); backdrop-filter: blur(9px); opacity: 0; transition: opacity .7s ease;
+  mask: linear-gradient(to left, #000 70%, transparent 97%), linear-gradient(to bottom, #000 calc(100% - 90px), transparent); mask-composite: intersect;
+}
+body:has(#briefing:not([hidden])) #briefing-shade { opacity: 1; }
+#briefing {
+  --pad: 24px; --ink: #f8f4ee; --soft: #d5d3d6; --accent: #ffc27a; --rule: rgba(255, 255, 255, .22); --tint: rgba(255, 255, 255, .11);
+  position: fixed; right: 20px; top: 20px; width: min(430px, calc(100vw - 40px)); max-height: calc(100vh - 36px - var(--controls, 74px)); overflow: auto;
+  container-type: inline-size; padding: 0 var(--pad); color: var(--ink);
+  font: 16px/1.5 'IBM Plex Sans', system-ui, sans-serif; text-shadow: 0 1px 10px rgba(5, 8, 14, .8);
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .4) transparent;
+  mask: linear-gradient(#000 calc(100% - 22px), transparent); /* long results fade out instead of being cut off */
+}
+#briefing > :last-child { padding-bottom: 14px; }
+#briefing p { margin: 0 0 16px; }
+.plate-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 20px 0 14px; }
+#briefing h2 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -.012em; outline: none; }
+#briefing #briefing-kind { margin: 2px 0 0; color: var(--soft); font-size: 14px; line-height: 1.4; }
+#briefing button, #briefing a.button, #briefing a.primary { background: transparent; color: var(--ink); border-color: rgba(255, 255, 255, .35); }
+#briefing button:hover, #briefing a.button:hover { background: var(--tint); border-color: var(--accent); }
+#briefing button.primary, #briefing a.primary { background: var(--amber); color: #23140a; border-color: var(--amber); text-shadow: none; }
+#briefing button.primary:hover, #briefing a.primary:hover { background: #ffc67d; }
+#briefing #briefing-close, #briefing #briefing-skip { color: var(--soft); border-color: transparent; }
+.plate-tools { display: flex; flex: none; margin: -3px -10px 0 0; }
+#briefing .plate-tools button { padding: 8px 10px; }
+#briefing #briefing-close:hover, #briefing #briefing-skip:hover { background: var(--tint); color: var(--ink); }
+#briefing :focus-visible { outline-color: var(--accent); }
+#briefing:not(.results) #briefing-lead { color: var(--soft); font-size: 15px; }
+#briefing #briefing-note { color: var(--soft); font-size: 14px; }
+#briefing-note:empty, #activity:empty { display: none; }
+#activity .round { color: var(--soft); font-size: 14px; margin-bottom: 6px; }
+#activity .outcome { padding: 10px 14px; background: var(--tint); border-radius: 6px; font-weight: 600; }
+#activity > .go { margin: 0 0 16px; }
+#activity blockquote { margin: 0 0 16px; padding: 12px 14px; background: var(--tint); border-radius: 6px; }
+#activity .choices { display: grid; gap: 8px; margin: 0 0 16px; }
+#activity .choices button { padding: 8px 12px; text-align: left; font-size: 15px; }
+#activity .choices.pair { grid-template-columns: 1fr 1fr; }
+#activity .choices.pair button { text-align: center; }
+#activity .choices small { display: block; margin-top: 3px; font: 14px/1.35 'IBM Plex Sans', system-ui, sans-serif; color: var(--soft); }
+#activity .steps { list-style: none; margin: 0 0 16px; padding: 0; }
+#activity .steps li { padding: 9px 0; border-top: 1px solid var(--rule); color: var(--soft); }
+#activity .steps li.now { color: var(--ink); font-weight: 600; }
+#activity .steps li.past { color: var(--accent); }
+
+#briefing-figure { margin: 0 0 20px; }
+#briefing .finding { margin: 0 0 14px; line-height: 1.35; }
+.finding strong { display: block; margin-bottom: 4px; font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -.025em; }
+figcaption { margin: 0 0 10px; font-size: 14px; line-height: 1.4; color: var(--soft); }
+.bars, .path { list-style: none; margin: 0; padding: 0; }
+.bars li { display: grid; grid-template-columns: 8em 1fr 1.6em; align-items: center; gap: 10px; font-size: 14px; line-height: 1.7; }
+.bars i { height: 8px; border-radius: 4px; overflow: hidden; background: linear-gradient(var(--accent), var(--accent)) 0 / calc(var(--share) * 100%) 100% no-repeat rgba(255, 255, 255, .24); }
+.bars b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.photos { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; }
+.photos i { aspect-ratio: 1; border-radius: 2px; background: var(--accent); }
+.photos .wrong { background: linear-gradient(45deg, transparent 46%, #c3c6cc 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, #c3c6cc 46% 54%, transparent 54%); box-shadow: inset 0 0 0 1px #c3c6cc; }
+.path li { position: relative; padding: 0 0 14px 26px; line-height: 1.35; }
+.path li::before { content: ''; position: absolute; left: 2px; top: 6px; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid #c3c6cc; border-radius: 50%; }
+.path li:not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 18px; bottom: -4px; width: 2px; background: var(--rule); }
+.path li:last-child { padding-bottom: 0; }
+.path .key { font-weight: 600; }
+.path .key::before { background: var(--accent); border-color: var(--accent); }
+.path small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+#briefing dl { margin: 0 0 16px; }
+#briefing dl div { display: grid; grid-template-columns: 7.4em 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); font-size: 15px; line-height: 1.4; }
+#briefing dt { color: var(--soft); font-size: 14px; line-height: 1.5; }
+#briefing .actions { margin: 0 0 20px; }
+#briefing:not(.results) .actions { display: none; }
+/* When the card is wide and short, the result sits beside the details */
+@container (min-width: 560px) {
+  #briefing-about:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+  #activity .choices { grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; }
+  #briefing .actions { position: absolute; top: 13px; right: 74px; margin: 0; }
+  #briefing-about dl div:first-child { border-top: 0; padding-top: 0; }
+  #briefing-about, #activity { padding-bottom: 4px; }
+}
+
+/* The panel eases in and out instead of popping */
+#briefing { transition: opacity .7s ease, transform .9s cubic-bezier(.2, .7, .2, 1), display .7s allow-discrete; }
+#briefing[hidden] { opacity: 0; transform: translateX(28px); }
+@starting-style { #briefing:not([hidden]) { opacity: 0; transform: translateX(28px); } }
+#hud button { transition: opacity .6s, color .5s, border-color .5s; }
+#status { transition: opacity .6s; }
+#status:empty { opacity: 0; }
+
+/* Words in the sky */
+#words { position: fixed; left: 24px; right: 464px; top: 9vh; text-align: center; pointer-events: none; transition: opacity .5s; opacity: 0; }
+#words.on { opacity: 1; }
+#words p { margin: 0 auto; max-width: 22em; text-shadow: 0 0 22px rgba(18, 8, 54, .95), 0 1px 5px rgba(12, 5, 42, .95); }
+#words-big { font-weight: 700; font-size: clamp(19px, 2.5vw, 34px); line-height: 1.22; text-wrap: balance; }
+#words-small { margin-top: .6em !important; font-size: clamp(16px, 1.4vw, 20px); }
+
 dl { margin: 0 0 16px; }
 dl div { padding: 9px 0; border-top: 1px solid var(--line); }
 dt { color: var(--dim); font-size: 13px; }
 dd { margin: 0; }
 .actions { display: flex; gap: 8px; }
+#briefing .actions > * { white-space: nowrap; padding-left: 11px; padding-right: 11px; }
 
-/* Dialogs */
-dialog { width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; border: 0; border-radius: 6px; padding: 34px clamp(22px, 6vw, 48px) 42px; background: var(--paper); color: var(--ink); }
-dialog::backdrop { background: rgba(12, 6, 20, .62); }
-dialog h2 { margin: 0 0 20px; font-size: 32px; line-height: 1.1; letter-spacing: -.025em; padding-right: 90px; }
-dialog h3 { margin: 28px 0 8px; font-size: 18px; }
-dialog h4 { margin: 0 0 4px; font-size: 17px; }
-dialog a { color: #7b2d12; }
-dialog .close { position: absolute; top: 26px; right: 24px; background: transparent; color: var(--ink); border-color: rgba(42, 36, 48, .35); }
-dialog :focus-visible { outline-color: #7b2d12; }
-dialog p { margin: 0 0 12px; max-width: 62ch; }
-.role { font-size: 18px; }
-.placeholder { border: 2px dashed #a8471f; border-radius: 4px; padding: 14px 16px; }
-.placeholder > strong { display: block; color: #8b3411; margin-bottom: 6px; }
-.entry { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid rgba(42, 36, 48, .22); }
+/* Logbook and Quick view: no card. The words sit on the flight view itself, which dims
+   and softens while the title, buttons and project panel step aside. */
+dialog {
+  --ink: #f8f4ee; --soft: #d5d3d6; --accent: #ffc27a; --rule: rgba(255, 255, 255, .22); --tint: rgba(255, 255, 255, .1);
+  max-height: calc(100vh - 48px); overflow: auto; border: 0; background: transparent; color: var(--ink);
+  font: 16px/1.55 'IBM Plex Sans', system-ui, sans-serif; text-shadow: 0 1px 10px rgba(5, 8, 14, .8);
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .4) transparent;
+}
+dialog::backdrop { background: rgba(8, 11, 18, .62); backdrop-filter: blur(7px); }
+body:has(dialog[open]) :is(#title, #hud, #briefing, #briefing-shade, #words, #status) { opacity: 0; transition: opacity .3s; }
+dialog h2 { margin: 0; padding: 22px 80px 0 0; font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -.015em; }
+dialog h3 { margin: 24px 0 6px; font-size: 16px; font-weight: 600; line-height: 1.3; }
+dialog h4 { margin: 0 0 2px; font-size: 16px; font-weight: 600; line-height: 1.4; }
+dialog p { margin: 0 0 12px; max-width: 64ch; }
+dialog a { color: var(--accent); }
+dialog button, dialog a.button { background: transparent; color: var(--ink); border-color: rgba(255, 255, 255, .4); }
+dialog button:hover, dialog a.button:hover { background: var(--tint); border-color: var(--accent); }
+dialog a.primary { background: var(--amber); color: #23140a; border-color: var(--amber); text-shadow: none; }
+dialog a.primary:hover { background: #ffc67d; }
+dialog .close { float: right; margin: 14px -13px 0 0; color: var(--soft); border-color: transparent; }
+dialog .close:hover { color: var(--ink); border-color: transparent; }
+dialog :focus-visible { outline-color: var(--accent); }
+
+/* The title and Close button stay put while the rest scrolls */
+dialog { width: min(680px, calc(100vw - 24px)); padding: 0 28px; }
+dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+dialog .close { position: absolute; top: 0; right: 28px; }
+dialog h2 { flex: none; padding-bottom: 14px; }
+dialog .scroll { overflow: auto; min-height: 0; padding: 0 12px 24px 0; scrollbar-width: thin; mask: linear-gradient(#000 calc(100% - 24px), transparent); }
+.role { font-size: 18px; font-weight: 600; }
+dialog .role { margin-bottom: 2px; }
+.contact { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+.placeholder { border: 2px dashed var(--accent); border-radius: 6px; padding: 14px 16px; }
+.placeholder > strong { display: block; margin-bottom: 6px; }
+.entry { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 13px 0; border-top: 1px solid var(--rule); }
+.entry > span { color: var(--soft); font-size: 14px; line-height: 1.6; }
 .entry p { margin: 0; }
-.project { padding: 16px 0; border-top: 1px solid rgba(42, 36, 48, .22); }
-.project dl div { border-color: rgba(42, 36, 48, .14); padding: 5px 0; }
-.project dt { color: #655b63; }
+.project { padding: 18px 0; border-top: 1px solid var(--rule); }
+.project h4 { font-size: 18px; }
+.project .kind { margin: 0 0 8px; color: var(--soft); font-size: 14px; }
+.project dl { margin: 0 0 14px; }
+.project dl div { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 8px 0; border-color: var(--rule); font-size: 15px; line-height: 1.45; }
+.project dt { color: var(--soft); font-size: 14px; line-height: 1.55; }
+.project .note { color: var(--soft); font-size: 14px; }
 .noscript { position: fixed; inset: auto 0 20px; text-align: center; }
 .noscript a { color: var(--amber); }
 
-@media (max-width: 720px) {
-  #hud { left: 8px; right: 8px; bottom: 8px; gap: 6px; }
-  #hud-destinations, .hud-extra { width: 100%; }
-  #hud button { flex: 1; font-size: 12px; padding: 10px 6px; }
-  #briefing { left: 8px; right: 8px; top: auto; bottom: 116px; width: auto; max-height: 44vh; padding: 16px; }
-  .entry { grid-template-columns: 1fr; gap: 2px; }
+/* In tall windows the card sits over the sky, so the gauges stay in view */
+@media (max-width: 720px), (max-aspect-ratio: 11/10) {
+  #briefing { left: 8px; right: 8px; top: 8px; width: auto; max-height: 44vh; --pad: 18px; }
+  #briefing h2 { font-size: 20px; }
+  #briefing.results { max-height: 52vh; }
+  #briefing.results #briefing-lead { font-size: 15px; }
+  #briefing-shade { left: 0; width: auto; height: calc(var(--panel, 0px) + 62px); mask: linear-gradient(to bottom, #000 calc(100% - 60px), transparent); }
+  .plate-head { padding-top: 14px; padding-bottom: 12px; }
+  .finding strong { font-size: 34px; }
+  #briefing:not(.results) #briefing-lead { display: none; }
+  #words { left: 16px; right: 16px; top: calc(var(--panel, 0px) + 22px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * { transition-duration: .01s !important; }
+@media (max-width: 720px) {
+  #hud { left: 8px; right: 8px; bottom: 8px; gap: 6px; }
+  #hud-destinations, #hud-power, .hud-extra { width: 100%; }
+  .hud-extra { flex-wrap: wrap; }
+  #hud button, #hud .button { flex: 1 1 auto; text-align: center; padding: 8px 6px; }
+  #words-big { font-size: 19px; }
+  .actions { flex-wrap: wrap; }
+  button, a.primary, a.button, #hud button, #hud .button { min-height: 40px; }
+  .contact > * { padding-left: 12px; padding-right: 12px; }
+  .entry, .project dl div { grid-template-columns: 1fr; gap: 2px; }
+  dialog { max-height: 100dvh; padding: 0 20px; }
+  dialog .close { right: 20px; }
+}
+
+@media (max-width: 460px) {
+  #briefing:not(.results) { max-height: 48vh; }
+  #activity .choices { gap: 6px; margin-bottom: 12px; }
+  #hud button, #hud .button { font-size: 13px; padding: 6px 4px; }
+  .hud-extra > * { flex: 1 1 30% !important; }
+}
+
+/* In the cockpit, each button lies invisibly over the control it belongs to, in
+   perspective (js/panel.js). The whole layer is moved and scaled with the view. */
+#hud.panel { z-index: 0; display: block; inset: 0 auto auto 0; width: 0; height: 0; transform-origin: 0 0; transition: none; }
+#hud.panel > div { display: contents; }
+body:not(.power) #hud.panel #hud-power, body.power #hud.panel #hud-destinations { display: none; }
+#hud.panel button, #hud.panel .button {
+  position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform: var(--at); transform-origin: 0 0;
+  min-height: 0; padding: 0; border: 0; border-radius: 6px; font-size: 0;
+  color: transparent; text-shadow: none; background: transparent; opacity: 1; transition: background .2s, box-shadow .2s;
+}
+#hud.panel button:not(:disabled):hover, #hud.panel .button:hover { background: rgba(255, 214, 150, .16); box-shadow: 0 0 30px rgba(255, 200, 120, .45); }
+#hud.panel :focus-visible { outline: 4px solid #ffd08a; outline-offset: 2px; }
+#hud.panel #open-log { z-index: 1; }
+/* A name appears above a control as you point at it */
+#hud.panel :is(#hud-power, .hud-extra) > :is(:hover, :focus-visible):not(#skip-power)::after {
+  content: attr(data-name); position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; padding: 5px 11px; border-radius: 6px;
+  font: 600 21px/1.2 "IBM Plex Sans", system-ui, sans-serif; white-space: nowrap; color: #fff; background: rgba(10, 13, 20, .88);
+}
+#hud.panel #skip-power { left: 560px; top: 440px; width: 210px; height: 54px; transform: none; font-size: 24px; color: var(--text); background: rgba(10, 13, 20, .5); }
+/* The switch to press next breathes softly */
+body.power #hud.panel [data-switch="master"][aria-pressed="false"], body.power #hud.panel [data-switch="avionics"][aria-pressed="false"]:not(:disabled) { animation: beckon 1.8s ease-in-out infinite; }
+@keyframes beckon { 50% { box-shadow: 0 0 0 5px rgba(255, 200, 120, .75), 0 0 50px rgba(255, 190, 100, .7); } }
+body.calm #hud.panel [data-switch] { animation-duration: 5s !important; }
+
+body.calm * { transition-duration: .01s !important; }
+
+/* On phones an open project fills the top, so messages sit just above the buttons. */
+@media (max-width: 720px) {
+  body:has(#briefing:not([hidden])) #status:not(:empty) { top: auto; bottom: 176px; left: 50%; right: auto; translate: -50% 0; width: max-content; max-width: 92vw; padding: 7px 12px; border-radius: 8px; background: #0b0d12e0; }
 }

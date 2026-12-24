@@ -7,3 +7,13 @@ node_modules/
 __pycache__/
 .venv/
 .claude/settings.local.json
+
+# Resume drafts and originals, never published
+private/
+
+# Original flight photos and videos (they hold location data)
+/*.heic
+/*.HEIC
+/*.MOV
+/*.mov
+/*.JPG
