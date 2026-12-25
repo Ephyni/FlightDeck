@@ -1,5 +1,7 @@
 # FlightDeck
 
+**[Fly it now: ephyni.github.io/FlightDeck](https://ephyni.github.io/FlightDeck/)**
+
 An interactive portfolio flown from a Cessna 172 cockpit. The views outside are photos I took during flight training. You start above the city at sunset, pick a project on the tablet, and fly through cloud to a place that tells its story.
 
 **Start-up:** the cockpit begins dark. MASTER lights the gauges and AVIONICS wakes the radios and the tablet. Then drag, or use the arrow keys, to fly: the gauges follow the flight. Skip start-up and direct links such as `#storm` go straight past it.
@@ -10,7 +12,7 @@ An interactive portfolio flown from a Cessna 172 cockpit. The views outside are 
 - **MAVIS:** the city at night. Its lights ripple with a voice, and one beacon stays on when an action has been checked.
 - **Aircraft damage:** land on the runway and taxi into the training hangar, where the power fails. Aim a flashlight at a real test photo and decide whether it shows a dent or a crack.
 
-**Status:** in progress.
+**Status:** live. GitHub Pages publishes the `main` branch.
 
 **Photos:** the flight and hangar photos are my own, with tail numbers and location data removed from the published copies. The cockpit is a 3D model rendered by `tools/cockpit.swift`. The storm, night, rain, screens, needles and hangar exterior are added in code. `img/crack.jpg` is a cropped image from the [Roboflow Aircraft Dataset](https://universe.roboflow.com/youssef-donia-fhktl/aircraft-damage-detection-1j9qk), listed as CC BY 4.0.
 
